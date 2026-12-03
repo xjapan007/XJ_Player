@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Super XJ Player</title>
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="Lecteur IPTV (M3U / Xtream Codes) installable en PWA">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="XJ Player">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="btn-back" class="icon-btn hidden" aria-label="Retour">‹</button>
+    <h1 id="title">Super XJ Player</h1>
+    <button id="btn-install" class="pill hidden">Installer</button>
+    <button id="btn-settings" class="icon-btn" aria-label="Réglages">⚙</button>
+  </header>
+
+  <main>
+    <!-- Profils -->
+    <section id="view-profiles" class="view">
+      <div id="ios-hint" class="notice hidden">
+        Pour installer sur iPhone : touchez <b>Partager</b> puis <b>Sur l'écran d'accueil</b>.
+      </div>
+
+      <h2 id="form-title">Ajouter un profil</h2>
+      <form id="profile-form" autocomplete="off">
+        <input type="hidden" name="id">
+        <label>Type
+          <select name="type">
+            <option value="m3u">Playlist M3U (URL)</option>
+            <option value="file">Playlist M3U (fichier)</option>
+            <option value="xtream">Xtream Codes</option>
+          </select>
+        </label>
+        <label>Nom du profil
+          <input name="name" placeholder="Ex : Mon fournisseur" required>
+        </label>
+        <div data-for="m3u">
+          <label>URL M3U
+            <input name="url" type="url" inputmode="url" placeholder="http://…/playlist.m3u" autocapitalize="none">
+          </label>
+        </div>
+        <div data-for="file" class="hidden">
+          <label>Fichier .m3u / .m3u8
+            <input name="file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/x-mpegurl,text/plain">
+          </label>
+        </div>
+        <div data-for="xtream" class="hidden">
+          <label>Serveur (avec http:// et port)
+            <input name="serverUrl" type="url" inputmode="url" placeholder="http://domaine.com:8080" autocapitalize="none">
+          </label>
+          <label>Utilisateur
+            <input name="username" autocapitalize="none">
+          </label>
+          <label>Mot de passe
+            <input name="password" type="password" autocapitalize="none">
+          </label>
+        </div>
+        <div class="row">
+          <button type="submit" class="btn primary" id="btn-save">Ajouter</button>
+          <button type="button" class="btn ghost hidden" id="btn-cancel">Annuler</button>
+        </div>
+      </form>
+
+      <h2>Profils sauvegardés</h2>
+      <p id="load-error" class="error hidden"></p>
+      <ul id="profile-list" class="cards"></ul>
+    </section>
+
+    <!-- Navigation dans un profil -->
+    <section id="view-browse" class="view hidden">
+      <nav class="tabs" id="tabs">
+        <button data-tab="live" class="active">Chaînes <span></span></button>
+        <button data-tab="movies">Films <span></span></button>
+        <button data-tab="series">Séries <span></span></button>
+        <button data-tab="favs">★ <span></span></button>
+      </nav>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Rechercher…">
+        <select id="group"></select>
+      </div>
+      <ul id="items" class="list"></ul>
+      <div id="sentinel"></div>
+      <p id="empty" class="muted center hidden">Aucun élément.</p>
+    </section>
+
+    <!-- Saisons / épisodes -->
+    <section id="view-series" class="view hidden">
+      <div id="series-head"></div>
+      <div id="season-tabs" class="chips"></div>
+      <ul id="episodes" class="list"></ul>
+    </section>
+
+    <!-- Réglages -->
+    <section id="view-settings" class="view hidden">
+      <h2>Proxy (optionnel)</h2>
+      <p class="muted small">
+        Une page web en HTTPS ne peut pas lire des flux en <b>http://</b>, et beaucoup de serveurs IPTV
+        bloquent les requêtes venant d'un navigateur (CORS). Un petit proxy
+        (voir <code>proxy/cloudflare-worker.js</code> dans le dépôt) règle les deux problèmes.
+      </p>
+      <label>URL du proxy
+        <input id="proxy" type="url" inputmode="url" placeholder="https://xj-proxy.monnom.workers.dev/?key=…" autocapitalize="none">
+      </label>
+      <label class="check"><input id="proxy-all" type="checkbox"> Passer aussi les flux https par le proxy</label>
+      <div class="row">
+        <button class="btn primary" id="btn-save-settings">Enregistrer</button>
+        <button class="btn ghost" id="btn-test-proxy">Tester</button>
+      </div>
+      <p id="proxy-status" class="small"></p>
+      <h2>Données</h2>
+      <button class="btn danger" id="btn-clear">Effacer le cache des playlists</button>
+      <p class="muted small" id="version"></p>
+    </section>
+  </main>
+
+  <!-- Lecteur -->
+  <div id="player" class="player hidden">
+    <video id="video" playsinline controls autoplay></video>
+    <div class="player-bar">
+      <button id="btn-close-player" class="icon-btn" aria-label="Fermer">✕</button>
+      <span id="now-playing"></span>
+      <button id="btn-fav" class="icon-btn" aria-label="Favori">☆</button>
+    </div>
+    <div id="player-msg" class="player-msg hidden"></div>
+  </div>
+
+  <div id="loader" class="loader hidden"><div class="spinner"></div><p id="loader-text">Chargement…</p></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1/dist/mpegts.min.js" defer></script>
+  <script src="m3u.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

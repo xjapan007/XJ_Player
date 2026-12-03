@@ -11,7 +11,7 @@ import {
   Episode
 } from '../types'; 
 
-const seriesRegex = /(.*?) S(\d+) E(\d+)/i;
+const seriesRegex = /^(.*?)[\s._\-|:]*S(\d{1,3})[\s._\-]*E(\d{1,4})\b/i;
 const PROFILES_STORAGE_KEY = 'IPTV_PROFILES';
 
 const IPTVContext = createContext<IPTVContextType | undefined>(undefined);
@@ -148,26 +148,35 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const parseM3U = (m3uContent: string): { channels: Channel[], movies: Movie[], series: Series[] } => {
-    const lines = m3uContent.split('\n');
+    // Gère les fins de ligne Windows (\r\n) et le BOM UTF-8
+    const lines = m3uContent.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
     const channels: Channel[] = [];
     const movies: Movie[] = [];
     const seriesMap = new Map<string, Series>();
     let currentItemInfo: { name: string, logo?: string, group: string, tvgId?: string } | null = null;
-    const infoRegex = /#EXTINF:[-0-9]+(.*),(.*)/; 
     const tvgIdRegex = /tvg-id="([^"]*)"/;
     const tvgLogoRegex = /tvg-logo="([^"]*)"/;
     const groupTitleRegex = /group-title="([^"]*)"/;
 
-    for (const line of lines) {
+    // Le titre commence après la première virgule HORS guillemets
+    // (l'ancienne regex coupait au mauvais endroit si group-title ou le nom contenaient une virgule)
+    const splitExtinf = (l: string): [string, string] => {
+      let inQuote = false;
+      for (let i = 8; i < l.length; i++) {
+        if (l[i] === '"') inQuote = !inQuote;
+        else if (l[i] === ',' && !inQuote) return [l.slice(8, i), l.slice(i + 1)];
+      }
+      return [l.slice(8), ''];
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
       if (line.startsWith('#EXTINF:')) {
-        const infoMatch = line.match(infoRegex);
-        if (infoMatch) {
-          const attributes = infoMatch[1] || '';
-          const name = infoMatch[2] || 'Unknown';
-          currentItemInfo = { name: name.trim(), tvgId: attributes.match(tvgIdRegex)?.[1], logo: attributes.match(tvgLogoRegex)?.[1], group: attributes.match(groupTitleRegex)?.[1] || 'Inconnu' };
-        }
-      } else if ((line.startsWith('http://') || line.startsWith('https://')) && currentItemInfo) {
-        const url = line.trim();
+        const [attributes, name] = splitExtinf(line);
+        currentItemInfo = { name: (name || 'Sans nom').trim(), tvgId: attributes.match(tvgIdRegex)?.[1], logo: attributes.match(tvgLogoRegex)?.[1], group: attributes.match(groupTitleRegex)?.[1] || 'Inconnu' };
+      } else if (!line.startsWith('#') && currentItemInfo) {
+        const url = line;
         if (url.includes('/movie/')) {
           movies.push({ id: url, name: currentItemInfo.name, streamUrl: url, cover: currentItemInfo.logo, group: currentItemInfo.group });
         } 
@@ -228,7 +237,7 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!authResponse.ok) throw new Error(`Erreur serveur: ${authResponse.status}`);
       
       const authData = await authResponse.json();
-      if (authData.user_info.auth === 0) {
+      if (!authData?.user_info || String(authData.user_info.auth) === '0') {
         throw new Error("Authentification échouée. Vérifiez vos identifiants.");
       }
     } catch (e: any) {
@@ -241,24 +250,29 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const seriesStreamsUrl = `${baseUrl}&action=get_series`;
 
     try {
-      const [liveRes, vodRes, seriesRes] = await Promise.all([
-        fetch(allStreamsUrl),
-        fetch(vodStreamsUrl),
-        fetch(seriesStreamsUrl)
+      const getJson = async (u: string) => {
+        try { const r = await fetch(u); const j = await r.json(); return Array.isArray(j) ? j : []; } catch { return []; }
+      };
+      const [liveData, vodData, seriesData, liveCats, vodCats, seriesCats] = await Promise.all([
+        getJson(allStreamsUrl),
+        getJson(vodStreamsUrl),
+        getJson(seriesStreamsUrl),
+        getJson(`${baseUrl}&action=get_live_categories`),
+        getJson(`${baseUrl}&action=get_vod_categories`),
+        getJson(`${baseUrl}&action=get_series_categories`),
       ]);
-      
-      const liveData = await liveRes.json();
-      const vodData = await vodRes.json();
-      const seriesData = await seriesRes.json();
+      // Les flux Xtream ne contiennent que category_id : on récupère les noms à part
+      const catMap = (arr: any[]) => new Map<string, string>(arr.map((c: any) => [String(c.category_id), c.category_name]));
+      const liveCatMap = catMap(liveCats), vodCatMap = catMap(vodCats), seriesCatMap = catMap(seriesCats);
       
       // 3. Parser les données
       
       const parsedChannels: Channel[] = liveData.map((channel: any): Channel => ({
         id: channel.stream_id.toString(),
         name: channel.name,
-        url: `${serverUrl}/live/${username}/${password}/${channel.stream_id}.${channel.stream_type || 'ts'}`,
+        url: `${serverUrl}/live/${username}/${password}/${channel.stream_id}.ts`,
         logo: channel.stream_icon,
-        group: channel.category_name || 'Live TV',
+        group: liveCatMap.get(String(channel.category_id)) || 'Live TV',
         tvgId: channel.epg_channel_id,
       }));
       setChannels(parsedChannels);
@@ -268,7 +282,7 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: movie.name,
         streamUrl: `${serverUrl}/movie/${username}/${password}/${movie.stream_id}.${movie.container_extension}`,
         cover: movie.stream_icon,
-        group: movie.category_name || 'VOD',
+        group: vodCatMap.get(String(movie.category_id)) || 'VOD',
       }));
       setMovies(parsedMovies);
       
@@ -276,7 +290,7 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
         id: series.series_id.toString(),
         name: series.name,
         cover: series.cover,
-        group: series.category_name || 'Séries',
+        group: seriesCatMap.get(String(series.category_id)) || 'Séries',
         seasons: [] // Vide pour l'instant
       }));
       setSeries(parsedSeries);

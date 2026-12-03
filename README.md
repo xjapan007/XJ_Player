@@ -8,6 +8,25 @@ The project is in the early stages of development and is currently **unstable**.
 
 ---
 
+## 📱 Version Web / PWA (sans Android)
+
+Une version **PWA** (installable sur iPhone, Android et PC, sans build natif) se trouve dans [`docs/`](./docs).
+Elle reprend les fonctions de l'app : profils M3U (URL ou fichier), Xtream Codes (chaînes, films, séries avec saisons/épisodes),
+catégories, recherche, favoris, et un lecteur HLS (`hls.js`) / MPEG-TS (`mpegts.js`).
+
+**Mise en ligne (GitHub Pages)** : *Settings → Pages → Build and deployment → Source : "Deploy from a branch"*,
+choisir la branche et le dossier **`/docs`**. L'app sera sur `https://xjapan007.github.io/XJ_Player/`.
+
+**Installer** : sur iPhone, Safari → *Partager* → *Sur l'écran d'accueil*. Sur Android/PC Chrome, bouton *Installer*.
+
+**Flux en http:// ou bloqués (CORS)** : une page HTTPS ne peut pas lire de flux http://. Déployez le proxy gratuit
+[`proxy/cloudflare-worker.js`](./proxy/cloudflare-worker.js) (instructions en tête du fichier), puis collez son URL dans ⚙ Réglages.
+Une playlist peut aussi être importée en fichier `.m3u`.
+
+**Tester en local** : `npx serve docs` puis ouvrir http://localhost:3000 (en http, pas besoin de proxy pour les flux http).
+
+---
+
 ## 🚩 The Critical Bug (Priority #1)
 
 The app is currently **unusable** due to a silent crash that blocks all development.

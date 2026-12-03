@@ -6,7 +6,7 @@ import {
 import { useIPTV } from '../context/IPTVContext';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
-import { RootStackParamList } from '../App';
+import type { RootStackParamList } from '../App';
 import { Series } from '../types';
 
 const defaultLogo = require('../assets/icon.png'); 
