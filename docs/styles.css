@@ -78,3 +78,5 @@ label.check input { width: 20px; height: 20px; margin: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bot) + 20px); z-index: 70;
   background: #333; color: #fff; padding: 10px 16px; border-radius: 10px; max-width: 90vw; box-shadow: 0 4px 20px #0008; }
+.steps { padding-left: 20px; color: var(--muted); } .steps li { margin-bottom: 4px; }
+.btn.cf { display: block; text-align: center; text-decoration: none; background: #f38020; color: #fff; margin: 8px 0 14px; }

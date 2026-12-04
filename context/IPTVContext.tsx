@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { openStalker, getStalkerChannels, createStalkerLink, StalkerSession } from '../services/stalkerService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { 
   IPTVContextType, 
@@ -25,6 +26,7 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentStream, setCurrentStream] = useState<{ url: string; id: string; } | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const stalkerRef = useRef<StalkerSession | null>(null);
  
   useEffect(() => {
     const loadProfilesFromStorage = async () => {
@@ -102,7 +104,11 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await loadXtream(profile); 
       }
       else if (profile.type === 'stalker') {
-        console.warn("Chargement Stalker non implémenté");
+        const session = await openStalker(profile);
+        stalkerRef.current = session;
+        const ch = await getStalkerChannels(session);
+        if (!ch.length) throw new Error("Le portail n'a renvoyé aucune chaîne.");
+        setChannels(ch);
       }
       setCurrentProfile(profile);
     } catch (e: any) {
@@ -305,7 +311,19 @@ export const IPTVProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
   // --- FIN DE LA LOGIQUE XTREAM ---
   
-  const playStream = (stream: { url: string; id: string; }) => {
+  const playStream = async (stream: { url: string; id: string; }) => {
+    // Stalker : le lien réel (avec jeton) est créé au moment de la lecture
+    if (stream.url.startsWith('stalker:')) {
+      setCurrentStream(null);
+      try {
+        if (!stalkerRef.current) throw new Error('Session Stalker absente, rechargez le profil.');
+        const url = await createStalkerLink(stalkerRef.current, stream.url.slice(8));
+        setCurrentStream({ url, id: stream.id });
+      } catch (e: any) {
+        setError(e.message || 'Lecture impossible');
+      }
+      return;
+    }
     setCurrentStream(stream);
   };
   

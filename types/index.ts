@@ -78,5 +78,5 @@ export type IPTVContextType = {
   unloadProfile: () => void;
   setCurrentProfile: (profile: IPTVProfile | null) => void;
   
-  playStream: (stream: { url: string; id: string; }) => void;
+  playStream: (stream: { url: string; id: string; }) => void | Promise<void>;
 };

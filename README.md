@@ -1,138 +1,116 @@
-# XJ_Player: A React Native IPTV Player (HELP WANTED!)
+# Super XJ Player
 
-![Project Header Image](./assets/images/header.jpg)
+![Project Header Image](./assets/images/header.jpg.jpg)
 
-This is an open-source IPTV player for iOS and Android, built with React Native and Expo.
+Lecteur IPTV open-source, disponible en **deux versions** :
 
-The project is in the early stages of development and is currently **unstable**. We are actively looking for collaborators to help us fix a critical bug, implement new features, and build a powerful, community-driven media player.
+| Version | Pour qui | Où |
+|---|---|---|
+| **PWA (web)** | iPhone, Android, PC — aucune installation de store, aucun build | [`docs/`](./docs) → **https://xjapan007.github.io/XJ_Player/** |
+| **App native** (React Native / Expo + VLC) | Android / iOS avec un *development build* | racine du dépôt |
 
----
-
-## 📱 Version Web / PWA (sans Android)
-
-Une version **PWA** (installable sur iPhone, Android et PC, sans build natif) se trouve dans [`docs/`](./docs).
-Elle reprend les fonctions de l'app : profils M3U (URL ou fichier), Xtream Codes (chaînes, films, séries avec saisons/épisodes),
-catégories, recherche, favoris, et un lecteur HLS (`hls.js`) / MPEG-TS (`mpegts.js`).
-
-**Mise en ligne (GitHub Pages)** : *Settings → Pages → Build and deployment → Source : "Deploy from a branch"*,
-choisir la branche et le dossier **`/docs`**. L'app sera sur `https://xjapan007.github.io/XJ_Player/`.
-
-**Installer** : sur iPhone, Safari → *Partager* → *Sur l'écran d'accueil*. Sur Android/PC Chrome, bouton *Installer*.
-
-**Flux en http:// ou bloqués (CORS)** : une page HTTPS ne peut pas lire de flux http://. Déployez le proxy gratuit
-[`proxy/cloudflare-worker.js`](./proxy/cloudflare-worker.js) (instructions en tête du fichier), puis collez son URL dans ⚙ Réglages.
-Une playlist peut aussi être importée en fichier `.m3u`.
-
-**Tester en local** : `npx serve docs` puis ouvrir http://localhost:3000 (en http, pas besoin de proxy pour les flux http).
+Formats pris en charge : **M3U** (URL ou fichier), **Xtream Codes**, **Stalker / MAG (MAC)**.
 
 ---
 
-## 🚩 The Critical Bug (Priority #1)
+## 📱 Version PWA
 
-The app is currently **unusable** due to a silent crash that blocks all development.
+### Fonctions
+* Profils **M3U par URL**, **M3U par fichier** (importé depuis le téléphone), **Xtream Codes**, **Stalker / MAG**
+* Onglets **Chaînes / Films / Séries / Favoris**, catégories, recherche
+* Séries avec **saisons et épisodes** (M3U, Xtream et Stalker)
+* Lecteur **HLS** (`hls.js`, ou natif sur iPhone) et **MPEG-TS** (`mpegts.js`), avec essais automatiques de plusieurs formats
+* **Favoris**, cache hors-ligne de la dernière playlist, installation sur l'écran d'accueil
 
-**How to Replicate:**
-1.  Launch the app.
-2.  Add a new M3U profile (using a valid M3U URL).
-3.  Click the "Load" button for that profile.
-4.  The terminal shows `LOG Chargement du profil: [Profile Name]`...
-5.  ...and then the Metro server **immediately stops (`› Stopped server`)** without any error message.
+### Mise en ligne (à faire une seule fois)
+1. Sur GitHub : **Settings → Pages**
+2. *Build and deployment → Source* : **Deploy from a branch**
+3. Branche **`main`**, dossier **`/docs`** → **Save**
+4. Après 1–2 minutes l'app est sur **https://xjapan007.github.io/XJ_Player/**
 
-**What We Suspect:**
-This silent crash is likely caused by one of these two issues:
+### Installer sur le téléphone
+* **iPhone** : ouvrir le lien dans **Safari** → bouton **Partager** → **Sur l'écran d'accueil**
+* **Android / PC (Chrome, Edge)** : bouton **Installer** en haut de l'app
 
-1.  **A bug in the M3U parser:** The parser in `context/IPTVContext.tsx` (the `parseM3U` function) might be failing silently when it tries to parse the M3U file, crashing the whole server.
-2.  **A "Require Cycle":** The logs sometimes show `WARN Require cycle: components/VideoPlayer.tsx`. This cache bug might be putting the app in an unstable state, causing it to crash on load.
+### Le proxy (gratuit, en un clic)
+Une page web en `https://` **ne peut pas** lire des flux en `http://` (la plupart des serveurs IPTV), certains serveurs
+bloquent les navigateurs, et **Stalker** demande d'envoyer l'adresse MAC dans un cookie, ce qu'un navigateur ne sait pas faire.
+Le proxy règle ces trois problèmes. Il tourne gratuitement sur votre propre compte Cloudflare.
 
-We need help debugging this parser or fixing the cache/cycle issue. **The project is blocked until this is fixed.**
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/xjapan007/XJ_Player/tree/main/proxy)
 
----
+1. Touchez le bouton ci-dessus (ou **⚙ Réglages → Installer le proxy sur Cloudflare** dans l'app).
+2. Créez un compte Cloudflare gratuit si besoin, et autorisez GitHub quand c'est demandé.
+3. Laissez tout par défaut → **Create and deploy**.
+4. Copiez l'adresse affichée à la fin (elle finit par **`.workers.dev`**).
+5. Dans l'app : **⚙ Réglages → URL du proxy** → collez → **Enregistrer** (le test doit afficher ✅).
 
-## 🚀 Feature Roadmap / To-Do List
+Sécurité : le proxy n'accepte que les requêtes venant de `https://xjapan007.github.io` (variable `ALLOWED_ORIGINS`
+dans [`proxy/wrangler.jsonc`](./proxy/wrangler.jsonc)). Option : ajoutez une variable secrète `KEY` dans Cloudflare et
+mettez `?key=VOTRE_CLE` à la fin de l'URL du proxy dans l'app.
 
-Once the crash is fixed, here is what we need to build. Help on any of these items is welcome!
+Sans proxy, l'app fonctionne quand même avec les playlists importées en fichier et les serveurs en `https://` qui autorisent les navigateurs.
 
-### Core API & Parsers
-* `[ ]` **Fix M3U Parser:** Make the current `parseM3U` function robust and error-proof.
-* `[ ]` **Implement Xtream Codes API:**
-    * Add "Xtream Codes" as a profile type in the `PlaylistManager`.
-    * Create a service (`xtreamService.ts`) to handle the login (Server, User, Pass).
-    * Fetch and parse categories (Live, VOD, Series) from the Xtream API.
-    * Fetch and parse the stream lists for each category.
-* `[ ]` **Implement Stalker Portal API:**
-    * Add "Stalker (MAC)" as a profile type.
-    * Create a service (`stalkerService.ts`) to handle portal login (Portal URL, MAC Address).
-    * Parse the Stalker JSON-RPC responses for channels.
-* `[ ]` **Implement EPG Parser:**
-    * Fetch the `epg_url` provided by the M3U or Xtream API.
-    * Parse the `XMLTV` data (likely needs an `xml2js` library).
-    * Store and display EPG data (current/next program) for channels.
-* `[ ]` **Handle HTTP Headers:**
-    * Allow users to add custom HTTP `User-Agent` and `Referer` headers for streams that require them.
-
-### UI / UX
-* `[ ]` **Implement Tabbed Navigation:** On the `HomeScreen`, replace the single `ChannelList` with a Tab Navigator to show:
-    * "Live TV" (`ChannelList`)
-    * "Movies" (`MovieList`)
-    * "Series" (`SeriesList`)
-* `[ ]` **Create `MovieList` / `SeriesList`:** Create new components to display the lists of movies and series from the context.
-* `[ ]` **Profile Editing:** Add an "Edit" button next to "Delete" in the `PlaylistManager`.
-
-### Bug Fixes
-* `[ ]` **Investigate `Require cycle` warning:** Find the source of the `WARN Require cycle: components/VideoPlayer.tsx` and refactor to remove it.
-* `[ ]` **Fix Click Issue:** The `onPress` on `ChannelList` items sometimes fails (likely related to the `Require cycle` bug).
+### Tester en local
+```bash
+npx serve docs
+```
+puis ouvrir http://localhost:3000 (en `http://` local, les flux `http://` passent sans proxy, sauf Stalker).
 
 ---
 
-## 🛠️ Getting Started (Development Build - VLC Player)
+## 🤖 App native (React Native / Expo)
 
-**IMPORTANT:** This project now uses a native VLC library (`react-native-vlc-media-player`) to fix audio/codec issues. You can **no longer** run this project with the standard Expo Go app.
+L'app utilise une librairie native VLC (`react-native-vlc-media-player`) : elle **ne fonctionne pas avec Expo Go**,
+il faut un *development build*.
 
-You must build a custom development client.
+```bash
+git clone https://github.com/xjapan007/XJ_Player.git
+cd XJ_Player
+npm install
+npx expo login
+eas build --profile development --platform android   # installer l'APK obtenu
+npx expo start --dev-client                           # puis scanner le QR code avec l'app installée
+```
 
-### 1. First-Time Setup
-
-1.  Clone this repository:
-    ```bash
-    git clone [https://github.com/xjapan007/XJ_Player.git](https://github.com/xjapan007/XJ_Player.git)
-    ```
-2.  Navigate to the project directory:
-    ```bash
-    cd XJ_Player
-    ```
-3.  Install dependencies:
-    ```bash
-    npm install
-    ```
-4.  Log in to your Expo account (you'll need one):
-    ```bash
-    npx expo login
-    ```
-5.  Build the development client for your platform (e.g., Android):
-    ```bash
-    eas build --profile development --platform android
-    ```
-6.  Expo will build an `.apk` file. Download and install it on your device.
-
-### 2. Running the App (Daily)
-
-1.  Start the development server:
-    ```bash
-    npx expo start --dev-client
-    ```
-2.  Scan the QR code with your **new "XJ_Player" app** (not Expo Go).
+Dans l'app native, Stalker fonctionne **sans proxy** (l'app peut envoyer le cookie MAC elle-même).
 
 ---
 
-## 🤝 How to Contribute
+## ✅ Avancement
 
-1.  **Fork** this repository.
-2.  Create a new branch (`git checkout -b feature/my-new-feature` or `bugfix/fix-the-crash`).
-3.  Make your changes.
-4.  **Submit a Pull Request** with a clear description of what you've done.
+### Corrigé / fait
+* `[x]` **Plantage au chargement d'un profil M3U** : parser réécrit (fins de ligne Windows, BOM, virgules dans les noms
+  et les catégories, URL non `http`). Non re-vérifié sur un appareil Android.
+* `[x]` **Require cycle** : les écrans importent maintenant `RootStackParamList` en `import type`
+* `[x]` Type `ProfileType` manquant ajouté
+* `[x]` **Xtream Codes** : connexion, chaînes, films, séries, **noms des catégories** (ils n'apparaissaient pas)
+* `[x]` **Stalker / MAG** : app native (chaînes en direct) et PWA (chaînes, films, séries)
+* `[x]` Onglets Chaînes / Films / Séries, édition des profils
+* `[x]` **Version PWA** + proxy Cloudflare
+
+### Reste à faire
+* `[ ]` App native : films et séries Stalker, saisons/épisodes Xtream dans `SeasonScreen`
+* `[ ]` **EPG** (guide des programmes, XMLTV)
+* `[ ]` En-têtes HTTP personnalisés (`User-Agent`, `Referer`) par profil
+* `[ ]` PWA : reprise de lecture, historique
 
 ---
 
-## 📄 License
+## 🗂️ Structure
 
-This project is licensed under the MIT License.
+```
+docs/                PWA (HTML/CSS/JS sans build) — publiée par GitHub Pages
+  index.html, app.js, m3u.js, styles.css, sw.js, manifest.webmanifest, icons/
+proxy/               Proxy Cloudflare Worker (bouton "Deploy to Cloudflare")
+App.tsx, screens/, components/, context/, services/, types/   App React Native
+```
+
+## 🤝 Contribuer
+1. **Fork** du dépôt
+2. Une branche (`git checkout -b feature/ma-fonction`)
+3. Vos modifications
+4. Une **Pull Request** qui explique ce qui a changé
+
+## 📄 Licence
+MIT

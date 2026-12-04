@@ -12,7 +12,8 @@ import {
   Platform // Importé pour le style du Picker
 } from 'react-native';
 import { useIPTV } from '../context/IPTVContext';
-import { IPTVProfile, M3UProfile, XtreamProfile, ProfileType } from '../types'; 
+import { IPTVProfile, ProfileType } from '../types';
+import { normalizeMac } from '../services/stalkerService';
 import { Picker } from '@react-native-picker/picker';
 
 const PlaylistManager = () => {
@@ -27,6 +28,8 @@ const PlaylistManager = () => {
   const [serverUrl, setServerUrl] = useState(''); // Pour Xtream
   const [username, setUsername] = useState(''); // Pour Xtream
   const [password, setPassword] = useState(''); // Pour Xtream
+  const [portalUrl, setPortalUrl] = useState(''); // Pour Stalker
+  const [macAddress, setMacAddress] = useState(''); // Pour Stalker
   const [editingProfile, setEditingProfile] = useState<IPTVProfile | null>(null);
 
   useEffect(() => {
@@ -39,6 +42,9 @@ const PlaylistManager = () => {
         setServerUrl(editingProfile.serverUrl);
         setUsername(editingProfile.username);
         setPassword(editingProfile.password || '');
+      } else if (editingProfile.type === 'stalker') {
+        setPortalUrl(editingProfile.portalUrl);
+        setMacAddress(editingProfile.macAddress);
       }
     }
   }, [editingProfile]);
@@ -67,6 +73,16 @@ const PlaylistManager = () => {
         id: editingProfile?.id || Date.now().toString(),
         name, type: 'xtream', serverUrl, username, password,
       };
+    } else if (profileType === 'stalker') {
+      const mac = normalizeMac(macAddress);
+      if (!portalUrl.trim() || !mac) {
+        Alert.alert("Erreur", "Indiquez l'URL du portail et une adresse MAC valide (00:1A:79:XX:XX:XX)");
+        return;
+      }
+      profileData = {
+        id: editingProfile?.id || Date.now().toString(),
+        name, type: 'stalker', portalUrl: portalUrl.trim(), macAddress: mac,
+      };
     } else {
       Alert.alert("Erreur", "Type de profil non supporté");
       return;
@@ -82,16 +98,12 @@ const PlaylistManager = () => {
   };
   
   const startEditing = (profile: IPTVProfile) => {
-    if (profile.type === 'stalker') {
-      Alert.alert("Non supporté", "L'édition des profils Stalker n'est pas encore implémentée.");
-      return;
-    }
     setEditingProfile(profile);
   };
 
   const cancelEdit = () => {
     setEditingProfile(null);
-    setName(''); setUrl(''); setServerUrl(''); setUsername(''); setPassword('');
+    setName(''); setUrl(''); setServerUrl(''); setUsername(''); setPassword(''); setPortalUrl(''); setMacAddress('');
     setProfileType('m3u');
   };
 
@@ -143,7 +155,7 @@ const PlaylistManager = () => {
           {/* --- CORRECTION DU STYLE (blanc sur blanc) --- */}
           <Picker.Item label="Playlist M3U" value="m3u" color={Platform.OS === 'android' ? '#000' : '#FFF'} />
           <Picker.Item label="Xtream Codes" value="xtream" color={Platform.OS === 'android' ? '#000' : '#FFF'} />
-          <Picker.Item label="Stalker (MAC)" value="stalker" color={Platform.OS === 'android' ? '#888' : '#888'} enabled={false} />
+          <Picker.Item label="Stalker (MAC)" value="stalker" color={Platform.OS === 'android' ? '#000' : '#FFF'} />
         </Picker>
       </View>
       
@@ -174,6 +186,15 @@ const PlaylistManager = () => {
         </>
       )}
       
+      {profileType === 'stalker' && (
+        <>
+          <Text style={styles.label}>URL du portail</Text>
+          <TextInput style={styles.input} placeholder="http://portail.com:8080/c/" value={portalUrl} onChangeText={setPortalUrl} autoCapitalize="none" keyboardType="url" placeholderTextColor="#888" />
+          <Text style={styles.label}>Adresse MAC</Text>
+          <TextInput style={styles.input} placeholder="00:1A:79:XX:XX:XX" value={macAddress} onChangeText={setMacAddress} autoCapitalize="characters" placeholderTextColor="#888" />
+        </>
+      )}
+
       <View style={styles.formButtons}>
         <Button title={editingProfile ? "Sauvegarder" : "Ajouter"} onPress={handleSubmit} />
         {editingProfile && (<Button title="Annuler" onPress={cancelEdit} color="#FF3B30" />)}

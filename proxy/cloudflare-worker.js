@@ -6,12 +6,14 @@
  * en HTTPS, ajoute les en-têtes CORS et réécrit les playlists HLS (.m3u8) pour que
  * chaque segment passe aussi par le proxy.
  *
- * Déploiement (5 min, depuis un téléphone c'est possible) :
- *   1. https://dash.cloudflare.com → Workers & Pages → Create → Worker "Hello World" → Deploy
- *   2. "Edit code" → remplacez tout par ce fichier → Deploy
- *   3. Settings → Variables → ajoutez une variable secrète KEY (ex: un mot de passe au hasard)
- *   4. Dans la PWA, ⚙ Réglages → URL du proxy :
- *        https://<votre-worker>.workers.dev/?key=<votre KEY>
+ * Il transmet aussi les en-têtes demandés par l'app (paramètre `h`, JSON en base64url) :
+ * indispensable pour Stalker (Cookie mac=…, Authorization, User-Agent MAG).
+ *
+ * Installation en un clic : bouton « Installer le proxy » dans ⚙ Réglages de l'app,
+ * ou https://deploy.workers.cloudflare.com/?url=https://github.com/xjapan007/XJ_Player/tree/main/proxy
+ *
+ * Sécurité : seuls les sites listés dans ALLOWED_ORIGINS (wrangler.jsonc) peuvent l'utiliser
+ * depuis un navigateur. Option : ajoutez une variable secrète KEY et mettez ?key=… dans l'URL du proxy.
  */
 export default {
   async fetch(request, env) {
@@ -25,6 +27,9 @@ export default {
     if (env.KEY && reqUrl.searchParams.get('key') !== env.KEY) {
       return withCors(new Response('Clé invalide', { status: 403 }));
     }
+    if (!originAllowed(request, env)) {
+      return withCors(new Response('Site non autorisé (ALLOWED_ORIGINS)', { status: 403 }));
+    }
 
     let targetUrl;
     try { targetUrl = new URL(target); } catch { return withCors(new Response('URL invalide', { status: 400 })); }
@@ -37,6 +42,14 @@ export default {
     }
     // Beaucoup de serveurs IPTV refusent les User-Agent de navigateur
     headers.set('user-agent', env.USER_AGENT || 'VLC/3.0.20 LibVLC/3.0.20');
+    // En-têtes fournis par l'app (Stalker : Cookie, Authorization, Referer…)
+    const h = reqUrl.searchParams.get('h');
+    if (h) {
+      try {
+        const extra = JSON.parse(decodeB64(h));
+        for (const [k, v] of Object.entries(extra)) if (typeof v === 'string') headers.set(k, v);
+      } catch { /* ignoré */ }
+    }
 
     let upstream;
     try {
@@ -56,8 +69,10 @@ export default {
         const proxify = (u) => {
           const p = new URL(reqUrl.origin + reqUrl.pathname);
           p.searchParams.set('url', new URL(u, finalUrl).toString());
-          const key = reqUrl.searchParams.get('key');
-          if (key) p.searchParams.set('key', key);
+          for (const k of ['key', 'h']) {
+            const v = reqUrl.searchParams.get(k);
+            if (v) p.searchParams.set(k, v);
+          }
           return p.toString();
         };
         const out = text.split(/\r?\n/).map((line) => {
@@ -79,6 +94,24 @@ export default {
     return withCors(new Response(upstream.body, { status: upstream.status, headers: resHeaders }));
   },
 };
+
+function decodeB64(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+}
+
+/** Refuse les autres sites web ; localhost toujours accepté (tests). */
+function originAllowed(request, env) {
+  const list = String(env.ALLOWED_ORIGINS || '*').split(',').map((x) => x.trim()).filter(Boolean);
+  if (list.includes('*')) return true;
+  const src = request.headers.get('origin') || request.headers.get('referer');
+  if (!src || src === 'null') return true; // lecteurs vidéo natifs (iOS) : pas d'en-tête
+  let o;
+  try { o = new URL(src); } catch { return false; }
+  if (o.hostname === 'localhost' || o.hostname === '127.0.0.1') return true;
+  return list.some((a) => { try { return new URL(a).origin === o.origin; } catch { return false; } });
+}
 
 function withCors(res) {
   const h = new Headers(res.headers);

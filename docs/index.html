@@ -38,6 +38,7 @@
             <option value="m3u">Playlist M3U (URL)</option>
             <option value="file">Playlist M3U (fichier)</option>
             <option value="xtream">Xtream Codes</option>
+            <option value="stalker">Stalker / MAG (MAC)</option>
           </select>
         </label>
         <label>Nom du profil
@@ -45,7 +46,7 @@
         </label>
         <div data-for="m3u">
           <label>URL M3U
-            <input name="url" type="url" inputmode="url" placeholder="http://…/playlist.m3u" autocapitalize="none">
+            <input name="url" type="text" inputmode="url" autocorrect="off" spellcheck="false" placeholder="http://…/playlist.m3u" autocapitalize="none">
           </label>
         </div>
         <div data-for="file" class="hidden">
@@ -55,7 +56,7 @@
         </div>
         <div data-for="xtream" class="hidden">
           <label>Serveur (avec http:// et port)
-            <input name="serverUrl" type="url" inputmode="url" placeholder="http://domaine.com:8080" autocapitalize="none">
+            <input name="serverUrl" type="text" inputmode="url" autocorrect="off" spellcheck="false" placeholder="http://domaine.com:8080" autocapitalize="none">
           </label>
           <label>Utilisateur
             <input name="username" autocapitalize="none">
@@ -63,6 +64,15 @@
           <label>Mot de passe
             <input name="password" type="password" autocapitalize="none">
           </label>
+        </div>
+        <div data-for="stalker" class="hidden">
+          <label>URL du portail
+            <input name="portalUrl" type="text" inputmode="url" autocorrect="off" spellcheck="false" placeholder="http://portail.com:8080/c/" autocapitalize="none">
+          </label>
+          <label>Adresse MAC
+            <input name="mac" placeholder="00:1A:79:XX:XX:XX" autocapitalize="characters">
+          </label>
+          <p class="muted small">Stalker a besoin du proxy (⚙ Réglages) : un navigateur ne peut pas envoyer l'adresse MAC au portail tout seul.</p>
         </div>
         <div class="row">
           <button type="submit" class="btn primary" id="btn-save">Ajouter</button>
@@ -101,14 +111,19 @@
 
     <!-- Réglages -->
     <section id="view-settings" class="view hidden">
-      <h2>Proxy (optionnel)</h2>
+      <h2>Proxy</h2>
       <p class="muted small">
-        Une page web en HTTPS ne peut pas lire des flux en <b>http://</b>, et beaucoup de serveurs IPTV
-        bloquent les requêtes venant d'un navigateur (CORS). Un petit proxy
-        (voir <code>proxy/cloudflare-worker.js</code> dans le dépôt) règle les deux problèmes.
+        Nécessaire pour les flux en <b>http://</b>, les serveurs qui bloquent les navigateurs, et Stalker.
+        C'est gratuit et il s'installe en un clic :
       </p>
+      <ol class="steps small">
+        <li>Touchez le bouton ci-dessous (créez un compte Cloudflare gratuit si besoin, et connectez GitHub quand il le demande).</li>
+        <li>Laissez les réglages par défaut et touchez <b>Create and deploy</b>.</li>
+        <li>À la fin, copiez l'adresse qui finit par <b>.workers.dev</b> et collez-la ici.</li>
+      </ol>
+      <a class="btn cf" target="_blank" rel="noopener" href="https://deploy.workers.cloudflare.com/?url=https://github.com/xjapan007/XJ_Player/tree/main/proxy">☁ Installer le proxy sur Cloudflare</a>
       <label>URL du proxy
-        <input id="proxy" type="url" inputmode="url" placeholder="https://xj-proxy.monnom.workers.dev/?key=…" autocapitalize="none">
+        <input id="proxy" type="text" inputmode="url" autocorrect="off" spellcheck="false" placeholder="https://xj-proxy.votre-nom.workers.dev" autocapitalize="none">
       </label>
       <label class="check"><input id="proxy-all" type="checkbox"> Passer aussi les flux https par le proxy</label>
       <div class="row">
