@@ -1,0 +1,12 @@
+{
+  // Configuration Cloudflare : déploie UNIQUEMENT le proxy (proxy/cloudflare-worker.js).
+  // L'app Expo n'est pas concernée. Le nom doit correspondre au Worker créé dans Cloudflare.
+  "name": "xj-player",
+  "main": "proxy/cloudflare-worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {
+    // Sites autorisés à utiliser ce proxy, séparés par des virgules ("*" = tous)
+    "ALLOWED_ORIGINS": "https://xjapan007.github.io"
+  }
+}

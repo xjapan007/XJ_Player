@@ -45,6 +45,9 @@ Le proxy règle ces trois problèmes. Il tourne gratuitement sur votre propre co
 4. Copiez l'adresse affichée à la fin (elle finit par **`.workers.dev`**).
 5. Dans l'app : **⚙ Réglages → URL du proxy** → collez → **Enregistrer** (le test doit afficher ✅).
 
+Si vous avez connecté le dépôt entier à Cloudflare (Workers & Pages → Import a repository), ça marche aussi :
+le fichier [`wrangler.jsonc`](./wrangler.jsonc) à la racine indique à Cloudflare de ne déployer que le proxy.
+
 Sécurité : le proxy n'accepte que les requêtes venant de `https://xjapan007.github.io` (variable `ALLOWED_ORIGINS`
 dans [`proxy/wrangler.jsonc`](./proxy/wrangler.jsonc)). Option : ajoutez une variable secrète `KEY` dans Cloudflare et
 mettez `?key=VOTRE_CLE` à la fin de l'URL du proxy dans l'app.
