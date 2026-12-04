@@ -52,6 +52,8 @@ Sécurité : le proxy n'accepte que les requêtes venant de `https://xjapan007.g
 dans [`proxy/wrangler.jsonc`](./proxy/wrangler.jsonc)). Option : ajoutez une variable secrète `KEY` dans Cloudflare et
 mettez `?key=VOTRE_CLE` à la fin de l'URL du proxy dans l'app.
 
+L'app utilise par défaut le proxy `https://xj-player.brunomiguel050678.workers.dev` (modifiable dans ⚙ Réglages).
+
 Sans proxy, l'app fonctionne quand même avec les playlists importées en fichier et les serveurs en `https://` qui autorisent les navigateurs.
 
 ### Tester en local

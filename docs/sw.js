@@ -1,6 +1,6 @@
 /* Service worker : met en cache l'interface pour un démarrage instantané / hors-ligne.
    Les playlists et les flux vidéo ne sont jamais mis en cache ici. */
-const CACHE = 'xj-player-v3';
+const CACHE = 'xj-player-v4';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'm3u.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

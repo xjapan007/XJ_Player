@@ -1,7 +1,9 @@
 /* Super XJ Player — PWA (vanilla JS, aucune étape de build). */
 (() => {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
+  // Proxy Cloudflare du propriétaire, utilisé par défaut (modifiable dans ⚙ Réglages)
+  const DEFAULT_PROXY = 'https://xj-player.brunomiguel050678.workers.dev';
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const PAGE = 100;
@@ -40,7 +42,7 @@
   // ---------- État ----------
   const state = {
     profiles: store.get('profiles', []),
-    settings: store.get('settings', { proxy: '', proxyAll: false }),
+    settings: store.get('settings', { proxy: DEFAULT_PROXY, proxyAll: false }),
     profile: null,
     data: { live: [], movies: [], series: [] },
     lazy: null,          // Stalker : { movies: [{id,title}], series: [...] } catégories chargées à la demande
