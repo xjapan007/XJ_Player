@@ -1,7 +1,7 @@
 /* Super XJ Player — PWA (vanilla JS, aucune étape de build). */
 (() => {
   'use strict';
-  const VERSION = '1.1.1';
+  const VERSION = '1.2.0';
   // Proxy Cloudflare du propriétaire, utilisé par défaut (modifiable dans ⚙ Réglages)
   const DEFAULT_PROXY = 'https://xj-player.brunomiguel050678.workers.dev';
   const $ = (s, el = document) => el.querySelector(s);
@@ -721,7 +721,20 @@
     };
     add(url);
     if (item.alt) add(item.alt);
-    if (guessKind(url) === 'ts' && !item.alt && !/\?/.test(url)) add(url.replace(/\.ts$/i, '') + '.m3u8');
+    if (guessKind(url) === 'ts' && !item.alt && !/\?/.test(url)) {
+      add(url.replace(/\.ts$/i, '') + '.m3u8');
+      // URL Xtream "http://hote/user/pass/123" : la version HLS est souvent "http://hote/live/user/pass/123.m3u8"
+      try {
+        const u = new URL(url);
+        const m = u.pathname.match(/^\/(?!live\/)([^/]+)\/([^/]+)\/(\d+)(\.ts)?$/);
+        if (m) add(`${u.origin}/live/${m[1]}/${m[2]}/${m[3]}.m3u8`);
+      } catch {}
+    }
+    // Sur iPhone, mpegts.js ne fonctionne pas : on essaie d'abord le HLS
+    if (!(window.mpegts && mpegts.getFeatureList().mseLivePlayback)) {
+      attempts.sort((a, b) => (a[0] === 'hls' ? -1 : 0) - (b[0] === 'hls' ? -1 : 0));
+    }
+    state.tried = [];
     start(attempts, 0, token, !!item.stalker);
   }
 
@@ -729,20 +742,18 @@
     if (token !== playToken) return;
     teardown();
     const att = attempts[i];
-    const url0 = state.current && state.current.url || (att && att[1]) || '';
     if (!att) {
-      playerMsg(blockedWithoutProxy(url0)
-        ? "Ce flux est en http:// et le navigateur le bloque sur une page https. Installez le proxy : ⚙ Réglages."
-        : hasProxy()
-          ? "Impossible de lire ce flux dans le navigateur (format non supporté ou serveur hors ligne)."
-          : "Impossible de lire ce flux. Le serveur bloque peut-être les navigateurs : installez le proxy dans ⚙ Réglages.");
+      diagnose(attempts, isStalker);
       return;
     }
     const [mode, raw] = att;
     if (blockedWithoutProxy(raw)) return start(attempts, attempts.length, token, isStalker);
     const headers = isStalker ? { 'User-Agent': MAG_UA } : undefined;
     const src = mustProxy(raw) || (isStalker && hasProxy()) ? proxify(raw, headers) : raw;
-    const next = () => start(attempts, i + 1, token, isStalker);
+    const next = () => {
+      state.tried.push(`${mode}${src !== raw ? ' (proxy)' : ''}`);
+      start(attempts, i + 1, token, isStalker);
+    };
     const nativeHls = !!video.canPlayType('application/vnd.apple.mpegurl');
     // Si rien ne démarre en 15 s, on essaie la méthode suivante
     const watchdog = setTimeout(() => { if (token === playToken && video.readyState < 2) next(); }, 15000);
@@ -771,6 +782,47 @@
     }
     const pr = video.play();
     if (pr && pr.catch) pr.catch(() => {});
+  }
+
+  /** Échec de tous les essais : on interroge le flux pour afficher une cause précise. */
+  async function diagnose(attempts, isStalker) {
+    const raw = attempts[0] && attempts[0][1];
+    const lines = [];
+    if (!raw) { playerMsg('Aucune adresse de flux.'); return; }
+    if (blockedWithoutProxy(raw)) {
+      playerMsg("Ce flux est en http:// et le navigateur le bloque sur une page https. Indiquez le proxy dans ⚙ Réglages.\n(v" + VERSION + ')');
+      return;
+    }
+    playerMsg('Analyse du flux…');
+    const src = mustProxy(raw) || (isStalker && hasProxy()) ? proxify(raw, isStalker ? { 'User-Agent': MAG_UA } : undefined) : raw;
+    let cause;
+    try {
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), 10000);
+      const r = await fetch(src, { headers: { Range: 'bytes=0-2047' }, signal: ctl.signal, cache: 'no-store' });
+      const ct = r.headers.get('content-type') || '?';
+      let head = '';
+      try { head = (await r.text()).slice(0, 60).replace(/\s+/g, ' '); } catch {}
+      if (!r.ok) {
+        cause = r.status === 403 && src !== raw && /autoris|Clé/.test(head)
+          ? 'Le proxy refuse la requête (' + head + ').'
+          : `Le serveur IPTV répond « HTTP ${r.status} » : abonnement expiré, trop de connexions, ou serveur qui bloque le proxy.`;
+      } else if (/mpegurl/i.test(ct) || head.startsWith('#EXTM3U')) {
+        cause = 'Flux HLS reçu mais illisible ici (format vidéo non supporté par ce navigateur ?).';
+      } else if (/mp2t|octet-stream/i.test(ct)) {
+        cause = 'Flux MPEG-TS reçu : ' + (window.mpegts && mpegts.getFeatureList().mseLivePlayback
+          ? 'le décodeur n’a pas pu le lire.' : 'ce navigateur ne sait pas le lire (cas de l’iPhone) et le serveur ne propose pas de version HLS (.m3u8).');
+      } else {
+        cause = `Réponse inattendue (${ct}) : ${head}`;
+      }
+    } catch (e) {
+      cause = src === raw
+        ? 'Le serveur ne répond pas au navigateur (bloqué ou hors ligne).' + (hasProxy() ? '' : ' Indiquez le proxy dans ⚙ Réglages.')
+        : 'Le proxy ne répond pas : vérifiez son adresse dans ⚙ Réglages (' + e.message + ').';
+    }
+    lines.push('Lecture impossible. ' + cause);
+    lines.push(`Essais : ${(state.tried || []).join(', ') || 'aucun'} · proxy : ${hasProxy() ? 'oui' : 'non'} · v${VERSION}`);
+    playerMsg(lines.join('\n'));
   }
 
   function closePlayer(viaButton = true) {
@@ -844,7 +896,13 @@
   if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) $('#ios-hint').classList.remove('hidden');
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e)));
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch((e) => console.warn('SW', e)));
+    // Nouvelle version installée : on recharge une fois pour l'utiliser
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
   }
 
   // ---------- Démarrage ----------

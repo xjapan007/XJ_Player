@@ -1,6 +1,6 @@
 /* Service worker : met en cache l'interface pour un démarrage instantané / hors-ligne.
    Les playlists et les flux vidéo ne sont jamais mis en cache ici. */
-const CACHE = 'xj-player-v4';
+const CACHE = 'xj-player-v5';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'm3u.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (e) => {
   // Réseau d'abord pour l'interface (mises à jour immédiates), cache en secours
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      const res = await fetch(req, isShell ? { cache: 'no-cache' } : undefined);
       if (res.ok) (await caches.open(CACHE)).put(req, res.clone());
       return res;
     } catch {
